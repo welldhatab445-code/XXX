@@ -65,57 +65,7 @@ SESSION_FILE='session.amane'
 DEFAULT_LOGIN = "SukunaPortal"
 DEFAULT_PASS = "SukunaHu77"
 TARGET_GROUP_ID = "33264312415879277"
-
-def _build_badboy_roasts(count=1000):
-    base_roasts = [
-        "Badboy L", "FakeBadboy", "SoftBoy", "CryBadboy", "SadBadboy",
-        "WeakBadboy", "L Badboy", "MidBadboy", "CloutL", "BotBadboy",
-        "ClownBoy", "JokeBadboy", "NoSkillBoy", "L Bozo", "CookedBoy",
-        "WashBadboy", "FlopBoy", "BumBadboy", "TrashBoy", "FraudBoy",
-        "ChokeBoy", "FrailBoy", "SaltBadboy", "MadBadboy", "TiltBoy",
-        "copiumBoy", "L Ratio", "SkipBoy", "MuteBadboy", "BenchBoy",
-        "0 IQ Boy", "BrainL", "DumbBadboy", "SlowBoy", "LagBadboy",
-        "PingL", "Dc Badboy", "AFK Boy", "GhostBoy", "FoldedBoy",
-        "SnappedBoy", "DustBoy", "AshBadboy", "VoidBoy", "ZeroBoy",
-        "LostBoy", "MissedBoy", "BrickBoy", "FumbleBoy", "DropBoy",
-        "SlopBoy", "CringeBoy", "PoutBoy", "WhineBoy", "BawlBoy",
-        "SniffleBoy", "SobBadboy", "L Clown", "L Fraud", "L Bot",
-        "L Kid", "L Loser", "L Scrub", "L Rookie", "L Clout",
-        "Soft L", "Fake L", "Mid L", "Bum L", "Weak L",
-        "Badboy 0/1", "Badboy LLL", "Badboy RIP", "Badboy Out", "Badboy Done",
-        "ByeBadboy", "CyaBadboy", "DropBadboy", "MuteBoy", "SkipBadboy",
-        "CookBadboy", "RoastBoy", "BurnBoy", "MeltBoy", "ToastBoy",
-        "CrumbBoy", "PeasantBoy", "GruntBoy", "PunyBoy", "TinyBoy",
-        "ShyBadboy", "ScaredBoy", "ShookBoy", "PanicBoy", "SweatL",
-        "TryhardL", "Clueless", "Hopeless", "NoChance", "TooEasy"
-    ]
-    tags = [
-        " L", "L", "?", "!", "x", "0", "z", "v2", "v3", "lol",
-        "lmao", "bruh", "nah", "mid", "rip", "f", "k", "p", "w", "zz"
-    ]
-    out = []
-    seen = set()
-    for r in base_roasts:
-        s = r.strip()
-        if 1 <= len(s) <= 10 and s not in seen:
-            seen.add(s)
-            out.append(s)
-            if len(out) == count:
-                return out
-
-    rng = random.Random(20261209)
-    while len(out) < count:
-        stem = rng.choice(base_roasts).strip()
-        suffix = rng.choice(tags)
-        cand = f"{stem}{suffix}" if suffix.startswith(" ") else f"{stem}{suffix}"
-        if len(cand) > 10:
-            cand = (stem[:10 - len(suffix)] + suffix).strip()
-        if 1 <= len(cand) <= 10 and cand not in seen:
-            seen.add(cand)
-            out.append(cand)
-    return out
-
-AUTO_TEXTS = _build_badboy_roasts(1000)
+AUTO_TEXTS = ["AmaneGod", "AmaneOwnsBadBoy"]
 
 ACTIVE_NC_TASKS = {}
 NC_LOCK = threading.Lock()
@@ -302,18 +252,25 @@ def h_rename_group(group_id, new_name):
     return False
 
 def nc_worker(gid, gname, mode, texts, stop_event):
-    pool = list(texts)
     while not stop_event.is_set():
         try:
-            random.shuffle(pool)
-            for t in pool:
-                if stop_event.is_set(): break
-                chosen = random.choice(pool)
-                success = h_rename_group(gid, chosen)
+            if mode == 'random':
+                rand_num = random.randint(1000, 9999)
+                new_name = f"{texts}{rand_num}"
+                success = h_rename_group(gid, new_name)
                 if success:
-                    print(f"[+] [NC] Successfully renamed group {gid} ({gname}) -> {chosen}", flush=True)
+                    print(f"[+] [NC] Successfully renamed group {gid} ({gname}) -> {new_name}", flush=True)
                 else:
                     print(f"[-] [NC] Failed to rename group {gid} -> Server rejected update.", flush=True)
+            elif mode == 'sequence':
+                for t in texts:
+                    if stop_event.is_set(): break
+                    success = h_rename_group(gid, t)
+                    if success:
+                        print(f"[+] [NC] Successfully renamed group {gid} ({gname}) -> {t}", flush=True)
+                    else:
+                        print(f"[-] [NC] Failed to rename group {gid} -> Server rejected update.", flush=True)
+                continue
         except Exception as e:
             print(f"[-] NC Loop Error: {e}", flush=True)
 
@@ -343,6 +300,7 @@ def main():
     except Exception:
         pass
 
+    # Look up the group name if available, otherwise fall back to 'Target Group'
     gname = "Target Group"
     for chat in h_get_groups():
         gid = str(chat.get('groupId') or chat.get('id') or chat.get('teamId') or '')
