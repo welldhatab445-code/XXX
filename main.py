@@ -64,7 +64,58 @@ SESSION_FILE='session.amane'
 
 DEFAULT_LOGIN = "SukunaPortal"
 DEFAULT_PASS = "SukunaHu77"
-AUTO_TEXTS = ["AmaneGod", "AmaneOwnsBadBoy"]
+TARGET_GROUP_ID = "33264312415879277"
+
+def _build_badboy_roasts(count=1000):
+    base_roasts = [
+        "Badboy L", "FakeBadboy", "SoftBoy", "CryBadboy", "SadBadboy",
+        "WeakBadboy", "L Badboy", "MidBadboy", "CloutL", "BotBadboy",
+        "ClownBoy", "JokeBadboy", "NoSkillBoy", "L Bozo", "CookedBoy",
+        "WashBadboy", "FlopBoy", "BumBadboy", "TrashBoy", "FraudBoy",
+        "ChokeBoy", "FrailBoy", "SaltBadboy", "MadBadboy", "TiltBoy",
+        "copiumBoy", "L Ratio", "SkipBoy", "MuteBadboy", "BenchBoy",
+        "0 IQ Boy", "BrainL", "DumbBadboy", "SlowBoy", "LagBadboy",
+        "PingL", "Dc Badboy", "AFK Boy", "GhostBoy", "FoldedBoy",
+        "SnappedBoy", "DustBoy", "AshBadboy", "VoidBoy", "ZeroBoy",
+        "LostBoy", "MissedBoy", "BrickBoy", "FumbleBoy", "DropBoy",
+        "SlopBoy", "CringeBoy", "PoutBoy", "WhineBoy", "BawlBoy",
+        "SniffleBoy", "SobBadboy", "L Clown", "L Fraud", "L Bot",
+        "L Kid", "L Loser", "L Scrub", "L Rookie", "L Clout",
+        "Soft L", "Fake L", "Mid L", "Bum L", "Weak L",
+        "Badboy 0/1", "Badboy LLL", "Badboy RIP", "Badboy Out", "Badboy Done",
+        "ByeBadboy", "CyaBadboy", "DropBadboy", "MuteBoy", "SkipBadboy",
+        "CookBadboy", "RoastBoy", "BurnBoy", "MeltBoy", "ToastBoy",
+        "CrumbBoy", "PeasantBoy", "GruntBoy", "PunyBoy", "TinyBoy",
+        "ShyBadboy", "ScaredBoy", "ShookBoy", "PanicBoy", "SweatL",
+        "TryhardL", "Clueless", "Hopeless", "NoChance", "TooEasy"
+    ]
+    tags = [
+        " L", "L", "?", "!", "x", "0", "z", "v2", "v3", "lol",
+        "lmao", "bruh", "nah", "mid", "rip", "f", "k", "p", "w", "zz"
+    ]
+    out = []
+    seen = set()
+    for r in base_roasts:
+        s = r.strip()
+        if 1 <= len(s) <= 10 and s not in seen:
+            seen.add(s)
+            out.append(s)
+            if len(out) == count:
+                return out
+
+    rng = random.Random(20261209)
+    while len(out) < count:
+        stem = rng.choice(base_roasts).strip()
+        suffix = rng.choice(tags)
+        cand = f"{stem}{suffix}" if suffix.startswith(" ") else f"{stem}{suffix}"
+        if len(cand) > 10:
+            cand = (stem[:10 - len(suffix)] + suffix).strip()
+        if 1 <= len(cand) <= 10 and cand not in seen:
+            seen.add(cand)
+            out.append(cand)
+    return out
+
+AUTO_TEXTS = _build_badboy_roasts(1000)
 
 ACTIVE_NC_TASKS = {}
 NC_LOCK = threading.Lock()
@@ -250,39 +301,19 @@ def h_rename_group(group_id, new_name):
         return True
     return False
 
-def cmd_group():
-    chats = h_get_groups()
-    cprint(M['group_title'], Colors.PURPLE)
-    if not chats:
-        cprint(M['no_group'], Colors.YELLOW)
-        return []
-    
-    for idx, chat in enumerate(chats, 1):
-        group_id = chat.get('groupId') or chat.get('id') or chat.get('teamId') or 'N/A'
-        group_name = chat.get('groupName') or chat.get('name') or chat.get('title') or chat.get('nickName') or 'Unknown Group'
-        cprint(f"{idx}) ({group_id}) - ({group_name})", Colors.GREEN)
-    return chats
-
 def nc_worker(gid, gname, mode, texts, stop_event):
+    pool = list(texts)
     while not stop_event.is_set():
         try:
-            if mode == 'random':
-                rand_num = random.randint(1000, 9999)
-                new_name = f"{texts}{rand_num}"
-                success = h_rename_group(gid, new_name)
+            random.shuffle(pool)
+            for t in pool:
+                if stop_event.is_set(): break
+                chosen = random.choice(pool)
+                success = h_rename_group(gid, chosen)
                 if success:
-                    print(f"[+] [NC] Successfully renamed group {gid} ({gname}) -> {new_name}", flush=True)
+                    print(f"[+] [NC] Successfully renamed group {gid} ({gname}) -> {chosen}", flush=True)
                 else:
                     print(f"[-] [NC] Failed to rename group {gid} -> Server rejected update.", flush=True)
-            elif mode == 'sequence':
-                for t in texts:
-                    if stop_event.is_set(): break
-                    success = h_rename_group(gid, t)
-                    if success:
-                        print(f"[+] [NC] Successfully renamed group {gid} ({gname}) -> {t}", flush=True)
-                    else:
-                        print(f"[-] [NC] Failed to rename group {gid} -> Server rejected update.", flush=True)
-                continue
         except Exception as e:
             print(f"[-] NC Loop Error: {e}", flush=True)
 
@@ -293,6 +324,7 @@ def main():
     login_str = os.getenv('BMG_LOGIN', DEFAULT_LOGIN).strip()
     password = os.getenv('BMG_PASS', DEFAULT_PASS).strip()
     device_id = os.getenv('BMG_DEVICE_ID', '').strip() or None
+    target_gid = os.getenv('TARGET_GROUP_ID', TARGET_GROUP_ID).strip()
 
     t, uid, err = login(login_str, password, device_id)
     if t is None:
@@ -311,24 +343,19 @@ def main():
     except Exception:
         pass
 
-    chats = cmd_group()
-    if not chats:
-        sys.exit(1)
+    gname = "Target Group"
+    for chat in h_get_groups():
+        gid = str(chat.get('groupId') or chat.get('id') or chat.get('teamId') or '')
+        if gid == target_gid:
+            gname = chat.get('groupName') or chat.get('name') or chat.get('title') or chat.get('nickName') or 'Target Group'
+            break
 
-    threads = []
     with NC_LOCK:
-        for chat in chats:
-            gid = chat.get('groupId') or chat.get('id') or chat.get('teamId')
-            gname = chat.get('groupName') or chat.get('name') or chat.get('title') or chat.get('nickName') or 'Unknown Group'
-            if not gid:
-                continue
-            stop_event = threading.Event()
-            th = threading.Thread(target=nc_worker, args=(gid, gname, 'sequence', AUTO_TEXTS, stop_event), daemon=True)
-            task_id = len(ACTIVE_NC_TASKS) + 1
-            ACTIVE_NC_TASKS[task_id] = {'thread': th, 'event': stop_event, 'id': gid, 'name': gname}
-            th.start()
-            threads.append(th)
-            cprint(f"[+] Started high-speed background NC on Task #{task_id} -> Group ID: {gid} | Name: {gname}", Colors.GREEN)
+        stop_event = threading.Event()
+        th = threading.Thread(target=nc_worker, args=(target_gid, gname, 'sequence', AUTO_TEXTS, stop_event), daemon=True)
+        ACTIVE_NC_TASKS[1] = {'thread': th, 'event': stop_event, 'id': target_gid, 'name': gname}
+        th.start()
+        cprint(f"[+] Started high-speed background NC on Task #1 -> Group ID: {target_gid} | Name: {gname}", Colors.GREEN)
 
     while True:
         time.sleep(60)
